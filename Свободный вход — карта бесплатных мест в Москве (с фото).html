@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Свободный вход — карта бесплатных мест в Москве</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<style>
+:root{
+  --bg:#201917; --bg2:#2a2220; --pink:#F272A7; --pink-soft:rgba(242,114,167,.16);
+  --text:#f4efec; --muted:#a89f99; --card:#2a2220; --line:rgba(242,114,167,.35);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',Arial,sans-serif;line-height:1.6}
+a{color:var(--pink);text-decoration:none}
+.container{max-width:1100px;margin:0 auto;padding:0 20px}
+
+/* header */
+header{position:sticky;top:0;z-index:1000;background:rgba(32,25,23,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.header-inner{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;max-width:1100px;margin:0 auto}
+.logo{font-weight:800;letter-spacing:.12em;color:var(--pink);font-size:15px}
+nav a{color:var(--muted);margin-left:22px;font-size:14px;transition:color .2s}
+nav a:hover{color:var(--pink)}
+
+/* hero */
+.hero{position:relative;padding:72px 0 48px;overflow:hidden}
+.hero::before{content:"";position:absolute;top:-140px;right:-120px;width:420px;height:420px;border-radius:50%;
+  background:radial-gradient(circle,rgba(242,114,167,.28),transparent 70%)}
+.hero::after{content:"";position:absolute;bottom:-180px;left:-100px;width:380px;height:380px;border-radius:50%;
+  background:radial-gradient(circle,rgba(242,114,167,.14),transparent 70%)}
+.hero h1{font-size:clamp(30px,5vw,52px);line-height:1.12;font-weight:800;max-width:760px;position:relative}
+.hero h1 em{color:var(--pink);font-style:italic}
+.hero p{color:var(--muted);max-width:640px;margin-top:16px;font-size:17px}
+.stats{display:flex;gap:14px;margin-top:30px;flex-wrap:wrap;position:relative}
+.stat{border:1.5px solid var(--line);border-radius:14px;padding:12px 20px;min-width:130px}
+.stat b{display:block;font-size:24px;color:var(--pink)}
+.stat span{color:var(--muted);font-size:13px}
+
+section{padding:48px 0}
+.sec-title{font-size:26px;font-weight:800;margin-bottom:6px}
+.sec-title .dot{color:var(--pink)}
+.sec-sub{color:var(--muted);font-size:14px;margin-bottom:22px}
+
+/* filters */
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.filters button{background:transparent;border:1.5px solid var(--line);color:var(--text);border-radius:999px;
+  padding:8px 18px;cursor:pointer;font-size:14px;transition:.2s}
+.filters button:hover{border-color:var(--pink)}
+.filters button.active{background:var(--pink);border-color:var(--pink);color:#201917;font-weight:700}
+
+/* map */
+#map{height:440px;border-radius:16px;border:1.5px solid var(--line);background:#2a2220}
+.map-note{color:var(--muted);font-size:13px;margin-top:10px}
+.leaflet-popup-content-wrapper{background:#2a2220;color:#f4efec;border:1px solid var(--line);border-radius:12px}
+.leaflet-popup-tip{background:#2a2220}
+.ymap{width:100%;height:440px;border-radius:16px;border:1.5px solid var(--line)}
+
+/* place cards */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:18px}
+.card{background:var(--card);border:1px solid rgba(242,114,167,.18);border-radius:16px;padding:20px;
+  display:flex;flex-direction:column;transition:transform .2s,border-color .2s}
+.card:hover{transform:translateY(-4px);border-color:var(--pink)}
+.tags{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.tag{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--pink);
+  background:var(--pink-soft);border-radius:999px;padding:3px 10px}
+.card h3{font-size:18px;margin-bottom:6px}
+.card p{color:var(--muted);font-size:14px;flex:1}
+.card .meta{color:var(--muted);font-size:13px;margin:12px 0 10px}
+.card .go{color:var(--pink);font-size:14px;font-weight:600}
+
+/* lifehacks */
+.lifehacks{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+.life{background:var(--card);border:1px solid rgba(242,114,167,.18);border-radius:16px;padding:22px}
+.life .emoji{font-size:30px;margin-bottom:10px}
+.life h3{font-size:16px;margin-bottom:8px}
+.life p{color:var(--muted);font-size:14px}
+
+footer{border-top:1px solid var(--line);padding:22px 0;color:var(--muted);font-size:13px;text-align:center}
+
+/* photos */
+.card .ph{height:140px;border-radius:12px;overflow:hidden;margin:-6px 0 12px;background:var(--pink-soft)}
+.card .ph img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s}
+.card:hover .ph img{transform:scale(1.04)}
+.ph-fallback{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:34px;background:linear-gradient(135deg,rgba(242,114,167,.25),rgba(242,114,167,.06))}
+.pp-img{width:100%;max-width:260px;height:130px;object-fit:cover;border-radius:8px;margin:4px 0;display:block}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="logo">СВОБОДНЫЙ ВХОД</div>
+    <nav>
+      <a href="#map">Карта</a>
+      <a href="#places">Места</a>
+      <a href="#lifehacks">Лайфхаки</a>
+    </nav>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="container">
+    <h1>Куда пойти, когда <em>ноль рублей</em> и&nbsp;хочется выглянуть из&nbsp;телефона</h1>
+    <p>Каталог бесплатных и почти бесплатных мест для отдыха в Москве: парки, креативные кластеры, скейтпарки, галереи и библиотеки, куда реально сходить подростку.</p>
+    <div class="stats">
+      <div class="stat"><b>16</b><span>проверенных мест</span></div>
+      <div class="stat"><b>0 ₽</b><span>средний чек входа</span></div>
+      <div class="stat"><b>3</b><span>фильтра по настроению</span></div>
+    </div>
+  </div>
+</div>
+
+<section id="map">
+  <div class="container">
+    <h2 class="sec-title">Карта мест <span class="dot">·</span> фильтры</h2>
+    <div class="filters">
+      <button data-f="all" class="active">Все места</button>
+      <button data-f="outdoor">На улице</button>
+      <button data-f="indoor">В помещении</button>
+      <button data-f="creative">Креатив и учёба</button>
+    </div>
+    <div id="map"></div>
+    <div class="map-note">Нажми на точку на карте или на карточку места — карта покажет, где оно находится.</div>
+  </div>
+</section>
+
+<section id="places">
+  <div class="container">
+    <h2 class="sec-title">Все места <span class="dot">·</span> <span id="placeCount">16</span></h2>
+    <div class="cards" id="cards"></div>
+  </div>
+</section>
+
+<section id="lifehacks">
+  <div class="container">
+    <h2 class="sec-title">Лайфхаки для экономных</h2>
+    <div class="lifehacks">
+      <div class="life">
+        <div class="emoji">🎟️</div>
+        <h3>Третье воскресенье месяца — бесплатные музеи</h3>
+        <p>Во многие московские музеи (Пушкинский, Третьяковка, Музей Москвы и другие) вход бесплатный каждое третье воскресенье месяца. Проверяй расписание на сайте музея перед походом.</p>
+      </div>
+      <div class="life">
+        <div class="emoji">🏃</div>
+        <h3>Спортплощадки и катки «Моспорта»</h3>
+        <p>В каждом районе есть бесплатные воркаут-зоны, столы для настольного тенниса, а зимой — катки с бесплатными сеансами. Ищи на сайте «Спорт Москвы».</p>
+      </div>
+      <div class="life">
+        <div class="emoji">🎓</div>
+        <h3>Школьный билет — скидка</h3>
+        <p>Во многих музеях и на лекториях действует льготный вход для школьников и студентов. Всегда спрашивай перед кассой — иногда скидку просто не афишируют.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container">Свободный вход — учебный проект, MVP-версия. Список мест проверяется вручную, перед поездкой рекомендую уточнить режим работы. © 2026</div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+const PLACES=[
+ {name:"Парк Горького",tags:["улица"],cls:["outdoor"],desc:"Главная прогулочная артерия города: набережная, фонтаны, летом лежаки, зимой лёд у Пушкинской набережной. Идеально для прогулки с компанией.",metro:"Парк культуры",hours:"круглосуточно",photo:"https://commons.wikimedia.org/wiki/Special:FilePath/Moscow%2C_Gorky_Park_fountains_%2836674354710%29.jpg?width=800",lat:55.7297,lon:37.6036},
+ {name:"ВДНХ",tags:["улица"],cls:["outdoor"],desc:"Вход в парк бесплатный: фонтаны «Дружба народов» и «Каменный цветок», аллеи, ландшафтный парк. Часть павильонов платная, но гулять можно бесконечно.",metro:"ВДНХ",hours:"6:00–24:00",photo:"https://commons.wikimedia.org/wiki/Special:FilePath/Moscow%2C_VDNKh%2C_Friendship_of_Nations_fountain_%2810656258155%29.jpg?width=800",lat:55.8262,lon:37.6376},
+ {name:"Парк «Зарядье»",tags:["улица"],cls:["outdoor"],desc:"Парящий мост с видом на Кремль, медиацентр, четыре климатические зоны на одном холме. Самый «инстаграмный» бесплатный парк центра.",metro:"Китай-город",hours:"круглосуточно",photo:"https://commons.wikimedia.org/wiki/Special:FilePath/Moscow._Floating_bridge_in_Zaryadye_Park.jpg?width=800",lat:55.7510,lon:37.6290},
+ {name:"Музеон",tags:["улица","искусство"],cls:["outdoor","creative"],desc:"Парк искусств под открытым небом: сотни скульптур вдоль набережной, летом — открытые лекции и кинопоказы. Отличный маршрут от Парка культуры.",metro:"Парк культуры",hours:"круглосуточно",photo:"https://commons.wikimedia.org/wiki/Special:FilePath/20190516_Muzeon_park_01.jpg?width=800",lat:55.7360,lon:37.6060},
+ {name:"Коломенское",tags:["улица"],cls:["outdoor"],desc:"Огромный парк с видом на Москву-реку, деревянный дворец Алексея Михайловича (территорию можно осмотреть бесплатно), яблоневые сады.",metro:"Коломенская",hours:"24/7",photo:"https://commons.wikimedia.org/wiki/Special:FilePath/Church_of_the_Ascension_Kolomenskoe.jpg?width=800",lat:55.6675,lon:37.6700},
+ {name:"Хлебозавод №9",tags:["помещение","искусство"],cls:["indoor","creative"],desc:"Креативный кластер у метро Дмитровская: выставки, рынки, уютные кофе-поинты (брать с собой термос — бюджетный лайфхак). Вход свободный.",metro:"Дмитровская",hours:"10:00–22:00",photo:"https://commons.wikimedia.org/wiki/Special:FilePath/%D0%A5%D0%BB%D0%B5%D0%B1%D0%BE%D0%B7%D0%B0%D0%B2%D0%BE%D0%B4_-_%D0%BE%D0%B1%D1%89%D0%B5%D1%81%D1%82%D0%B2%D0%B5%D0%BD%D0%BD%D0%BE%D0%B5_%D0%BF%D1%80%D0%BE%D1%81%D1%82%D1%80%D0%B0%D0%BD%D1%81%D1%82%D0%B2%D0%BE.jpg?width=800",lat:55.8028,lon:37.5770},
+ {name:"РГБ (Ленинка)",tags:["помещение","учёба"],cls:["indoor","creative"],desc:"Российская государственная библиотека: бесплатный читальный зал с 14 лет (нужен паспорт и регистрация билета онлайн). Тихо, тепло, Wi-Fi и миллионы книг.",metro:"Библиотека им. Ленина",hours:"9:00–21:00",photo:"https://commons.wikimedia.org/wiki/Special:FilePath/Moscow_RSL_main_building_asv2019-06_img1.jpg?width=800",lat:55.7510,lon:37.6130},
+ {name:"Сокольники",tags:["улица"],cls:["outdoor"],desc:"Классика выходного дня: лучи парка, пруды, веранды. Отдельные активности (верёвочный парк, каток) платные, но гулять и фотографироваться — бесплатно.",metro:"Сокольники",hours:"24/7",photo:"https://commons.wikimedia.org/wiki/Special:FilePath/Sokolniki_Park_-_Moscow%2C_Russia_-_panoramio.jpg?width=800",lat:55.7940,lon:37.6770},
+ {name:"Хохловская площадь",tags:["улица"],cls:["outdoor"],desc:"«Хохловка» — скрытая площадь с амфитеатром над рекой Яузой. О ней почти никто не знает, а зря.",metro:"Китай-город",hours:"круглосуточно",photo:"https://commons.wikimedia.org/wiki/Special:FilePath/Khokhlovskaya_Square_Moscow_asv2018-01.jpg?width=800",lat:55.7545,lon:37.6475},
+ {name:"Сад «Эрмитаж»",tags:["улица"],cls:["outdoor"],desc:"Маленький уютный сад с летней сценой и инсталляциями — 15 минут пешком от Пушкинской.",metro:"Цветной бульвар",hours:"круглосуточно",photo:"https://commons.wikimedia.org/wiki/Special:FilePath/Hermitage_Garden_Moscow.jpg?width=800",lat:55.7710,lon:37.6070},
+ {name:"Дизайн-завод «Флакон»",tags:["помещение","искусство"],cls:["indoor","creative"],desc:"Легендарный кластер в здании бывшего стекольного завода: лофты, винил, граффити-двор.",metro:"Дмитровская",hours:"10:00–22:00",photo:"https://commons.wikimedia.org/wiki/Special:FilePath/%D0%91%D0%BE%D0%BB%D1%8C%D1%88%D0%B0%D1%8F_%D0%9D%D0%BE%D0%B2%D0%BE%D0%B4%D0%BC%D0%B8%D1%82%D1%80%D0%BE%D0%B2%D1%81%D0%BA%D0%B0%D1%8F_%D1%83%D0%BB%D0%B8%D1%86%D0%B0%2C_%D0%94%D0%B8%D0%B7%D0%B0%D0%B9%D0%BD-%D0%B7%D0%B0%D0%B2%D0%BE%D0%B4_%D0%A4%D0%BB%D0%B0%D0%BA%D0%BE%D0%BD_1.jpg?width=800",lat:55.8010,lon:37.5810},
+ {name:"Artplay",tags:["помещение","искусство"],cls:["indoor","creative"],desc:"Арт-квартал на Яузе: галереи, дизайн-магазины и бесплатные выставки в старом заводе.",metro:"Курская",hours:"11:00–21:00",photo:"https://commons.wikimedia.org/wiki/Special:FilePath/Artplay_Moscow.JPG?width=800",lat:55.7420,lon:37.6620},
+ {name:"Фудмолл «Депо»",tags:["помещение"],cls:["indoor"],desc:"Крупнейший фудмолл Европы в бывшем трамвайном депо. Вход бесплатный, а поужинать до 300 ₽ — реальный челлендж.",metro:"Белорусская",hours:"9:00–23:00",photo:"https://commons.wikimedia.org/wiki/Special:FilePath/Moscow%2C_1st_Miusskaya%2C_16_oct_2018_Tram_shed_2.jpg?width=800",lat:55.7770,lon:37.5900},
+ {name:"Скейтпарк «Яуза»",tags:["улица"],cls:["outdoor"],desc:"Один из самых больших скейтпарков под открытым небом: кататься и смотреть — бесплатно.",metro:"Партизанская",hours:"круглосуточно",photo:null,emoji:"🛹",lat:55.7260,lon:37.8050},
+ {name:"Галерея «Беляево»",tags:["помещение","искусство"],cls:["indoor","creative"],desc:"Московский музей современного искусства на юго-западе: бесплатные экспозиции, про которые почти никто не знает.",metro:"Беляево",hours:"вт–вс 12:00–20:00",photo:"https://commons.wikimedia.org/wiki/Special:FilePath/Belyaevo_art_gallery_in_Moscow.jpg?width=800",lat:55.6410,lon:37.5290},
+ {name:"ГЭС-2",tags:["помещение","искусство"],cls:["indoor","creative"],desc:"Дом культуры «ГЭС-2»: бесплатная галерея, лектории, книжный магазин и светящаяся стеклянная крыша.",metro:"Кропоткинская",hours:"10:00–22:00",photo:"https://commons.wikimedia.org/wiki/Special:FilePath/Moscow_-_GES-2.jpg?width=800",lat:55.7410,lon:37.6045}
+];
+
+let currentFilter="all";
+const cardsEl=document.getElementById("cards");
+const placeCountEl=document.getElementById("placeCount");
+const markers=[];
+
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
+
+function renderCards(){
+  cardsEl.innerHTML="";
+  let shown=0;
+  PLACES.forEach((p,i)=>{
+    const ok=currentFilter==="all"||p.cls.includes(currentFilter);
+    p._visible=ok;
+    if(!ok)return;
+    shown++;
+    const tagsHtml=p.tags.map(t=>'<span class="tag">'+t+'</span>').join("");
+    const card=document.createElement("div");
+    card.className="card";
+    const phHtml=p.photo
+      ? '<img class="ph-img" src="'+p.photo+'" alt="'+esc(p.name)+'" loading="lazy">'
+      : '<div class="ph-fallback">'+(p.emoji||'📍')+'</div>';
+    card.innerHTML='<div class="ph">'+phHtml+'</div><div class="tags">'+tagsHtml+'</div><h3>'+esc(p.name)+'</h3><p>'+esc(p.desc)+'</p>'+
+      '<div class="meta">🚇 '+esc(p.metro)+' · '+esc(p.hours)+'</div>'+
+      '<a class="go" href="#" data-i="'+i+'">📍 Показать на карте</a>';
+    card.querySelector(".go").addEventListener("click",e=>{e.preventDefault();focusPlace(i);});
+    cardsEl.appendChild(card);
+  });
+  placeCountEl.textContent=shown;
+}
+
+document.querySelectorAll(".filters button").forEach(b=>{
+  b.addEventListener("click",()=>{
+    document.querySelectorAll(".filters button").forEach(x=>x.classList.remove("active"));
+    b.classList.add("active");
+    currentFilter=b.dataset.f;
+    renderCards();
+    markers.forEach((m,i)=>{
+      if(!m)return;
+      const vis=PLACES[i]._visible;
+      if(vis){if(!map.hasLayer(m))map.addLayer(m);}else{if(map.hasLayer(m))map.removeLayer(m);}
+    });
+  });
+});
+
+function focusPlace(i){
+  document.getElementById("map").scrollIntoView({behavior:"smooth"});
+  if(map&&markers[i]){
+    map.setView([PLACES[i].lat,PLACES[i].lon],15);
+    markers[i].openPopup();
+  }
+}
+
+let map=null;
+function initMap(){
+  try{
+    map=L.map("map",{scrollWheelZoom:true}).setView([55.7558,37.6173],11);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
+    const icon=L.divIcon({className:"",html:'<div style="width:18px;height:18px;border-radius:50%;background:#F272A7;border:3px solid #201917;box-shadow:0 0 0 2px #F272A7"></div>',iconSize:[18,18],iconAnchor:[9,9]});
+    PLACES.forEach((p,i)=>{
+      const m=L.marker([p.lat,p.lon],{icon:icon})
+        .bindPopup('<b>'+esc(p.name)+'</b>'+(p.photo?'<br><img class="pp-img" src="'+p.photo+'" alt="">':'<br>'+(p.emoji||'📍'))+'<br>🚇 '+esc(p.metro)+'<br>'+esc(p.hours))
+        .addTo(map);
+      markers.push(m);
+    });
+    applyFilterToMarkers();
+  }catch(e){fallbackYandex();}
+}
+function applyFilterToMarkers(){
+  markers.forEach((m,i)=>{
+    if(!m)return;
+    const vis=PLACES[i]._visible;
+    if(vis){map.addLayer(m);}else{map.removeLayer(m);}
+  });
+}
+function fallbackYandex(){
+  const box=document.getElementById("map");
+  box.innerHTML="";
+  box.style.background="transparent";
+  const pts=PLACES.map(p=>p.lon.toFixed(5)+","+p.lat.toFixed(5)+",pm2rdm").join("~");
+  const iframe=document.createElement("iframe");
+  iframe.className="ymap";
+  iframe.src="https://yandex.ru/map-widget/v1/?ll=37.6173%2C55.7558&z=11&pt="+encodeURIComponent(pts);
+  iframe.setAttribute("allowfullscreen","");
+  box.appendChild(iframe);
+  const note=document.querySelector("#map .map-note");
+  if(note)note.textContent="Аварийный режим: открыта Яндекс-карта с теми же точками.";
+}
+
+renderCards();
+if(typeof L!=="undefined"){initMap();}
+else{
+  setTimeout(()=>{
+    if(typeof L!=="undefined"){initMap();}
+    else{fallbackYandex();}
+  },1500);
+}
+</script>
+</body>
+</html>
